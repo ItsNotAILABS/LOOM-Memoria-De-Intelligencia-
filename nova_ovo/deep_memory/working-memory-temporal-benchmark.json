@@ -1,0 +1,42 @@
+{
+  "equal_outcome_single_decay": {
+    "legacy": {
+      "operations": 50000,
+      "median_seconds": 0.01109057100256905,
+      "observations_per_sec": 4508334.150551659,
+      "equal_outcome": true
+    },
+    "corrected": {
+      "operations": 50000,
+      "median_seconds": 0.03609726800277713,
+      "observations_per_sec": 1385146.3771760587,
+      "equal_outcome": true
+    }
+  },
+  "equal_outcome_stalled_observation": {
+    "legacy": {
+      "operations": 50000,
+      "median_seconds": 0.006689939997158945,
+      "observations_per_sec": 7473908.5883033015,
+      "equal_outcome": true
+    },
+    "corrected": {
+      "operations": 50000,
+      "median_seconds": 0.015478418001293903,
+      "observations_per_sec": 3230304.285348819,
+      "equal_outcome": true
+    }
+  },
+  "scheduler_identity_binding_probes": {
+    "v1_single_2s": 0.29052432318602334,
+    "v1_partition_1_plus_1s": 0.15659350580358322,
+    "v2_single_2s": 0.29052432318602334,
+    "v2_partition_1_plus_1s": 0.29052432318602334,
+    "v1_stalled_id_collision": true,
+    "v2_stalled_id_collision": false,
+    "v1_missing_binding_accepted": true,
+    "v1_binding_has_dangling_or_self": true,
+    "v2_missing_binding_accepted": false,
+    "v2_retained_records": 2
+  }
+}

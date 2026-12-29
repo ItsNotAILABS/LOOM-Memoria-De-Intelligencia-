@@ -485,7 +485,22 @@ class WorkingMemorySystem:
 from .hippocampus import HippocampalSystem, PlaceCell, GridCell, TimeCell
 from .basal_ganglia import BasalGangliaSystem, ProceduralSkill, HabitFormation
 from .hive_memory import HiveMemorySystem, HiveNode, ConsensusProtocol
-from .animal_synthesis import AnimalBrainSynthesizer, BrainRegion, MemoryModality
+from .working_memory import (
+    WorkingMemorySystem as TemporalWorkingMemorySystem,
+    WorkingMemoryItem as TemporalWorkingMemoryItem,
+)
+
+# The package's PROT-481 WorkingMemorySystem is independent of PROT-485.
+# Keep that existing name and allow the available modules to load even in a
+# source distribution missing the optional animal-synthesis implementation.
+# Requesting those symbols still imports the actual module, or reports its
+# absence; nothing is substituted.
+def __getattr__(name):
+    if name in {"AnimalBrainSynthesizer", "BrainRegion", "MemoryModality"}:
+        from importlib import import_module
+        module = import_module(".animal_synthesis", __name__)
+        return getattr(module, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 __all__ = [
     # Constants
@@ -503,6 +518,8 @@ __all__ = [
     "WorkingMemorySlot",
     "CentralExecutive",
     "WorkingMemorySystem",
+    "TemporalWorkingMemorySystem",
+    "TemporalWorkingMemoryItem",
     
     # Hippocampus (from submodule)
     "HippocampalSystem",
