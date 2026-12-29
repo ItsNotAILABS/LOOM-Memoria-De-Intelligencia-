@@ -32,6 +32,8 @@ from .cross_chain_bridge import CrossChainBridge
 from .validator_fleet import ValidatorFleet
 from .genesis_engine import GenesisBlockEngine
 from .memory_merkle import MemoryMerkleTree
+from .memory_history import (MemoryHistoryTree, SQLiteMemoryHistory, HistoryCheckpoint,
+                             HistoryProof, verify_inclusion, verify_consistency)
 from .wallet_sdk import SovereignWalletSDK
 from .block_explorer import BlockExplorer
 from .governance_dao import GovernanceDAO
@@ -47,6 +49,12 @@ __all__ = [
     'ValidatorFleet',
     'GenesisBlockEngine',
     'MemoryMerkleTree',
+    'MemoryHistoryTree',
+    'SQLiteMemoryHistory',
+    'HistoryCheckpoint',
+    'HistoryProof',
+    'verify_inclusion',
+    'verify_consistency',
     'SovereignWalletSDK',
     'BlockExplorer',
     'GovernanceDAO',
