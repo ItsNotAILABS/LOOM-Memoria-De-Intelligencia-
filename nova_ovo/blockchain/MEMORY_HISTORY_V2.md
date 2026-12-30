@@ -173,3 +173,9 @@ object overhead and legacy text payload; SQLite file size includes indexes
 and page overhead. Reproduce on target deployment to establish real capacity,
 durability and p95 latency. Raw local measurements:
 memory-history-v2-benchmark.jsonl.
+
+## Additive range receipts
+
+LMH2 now also supports bounded contiguous range receipts over the unchanged
+checkpoint root. See [MEMORY_RANGE_V2.md](MEMORY_RANGE_V2.md) for the separate
+LMR2 envelope, exact limits, benchmark and caller trust requirements.

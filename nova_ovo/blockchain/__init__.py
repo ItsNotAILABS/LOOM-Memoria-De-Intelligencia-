@@ -33,7 +33,7 @@ from .validator_fleet import ValidatorFleet
 from .genesis_engine import GenesisBlockEngine
 from .memory_merkle import MemoryMerkleTree
 from .memory_history import (MemoryHistoryTree, SQLiteMemoryHistory, HistoryCheckpoint,
-                             HistoryProof, verify_inclusion, verify_consistency)
+                             HistoryProof, HistoryRangeProof, verify_inclusion, verify_consistency, verify_range)
 from .wallet_sdk import SovereignWalletSDK
 from .block_explorer import BlockExplorer
 from .governance_dao import GovernanceDAO
@@ -53,6 +53,8 @@ __all__ = [
     'SQLiteMemoryHistory',
     'HistoryCheckpoint',
     'HistoryProof',
+    'HistoryRangeProof',
+    'verify_range',
     'verify_inclusion',
     'verify_consistency',
     'SovereignWalletSDK',

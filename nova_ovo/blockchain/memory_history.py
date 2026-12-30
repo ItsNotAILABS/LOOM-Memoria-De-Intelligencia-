@@ -13,6 +13,9 @@ VERSION = b"LMH2"
 MAX_LEAVES = 1 << 20
 MAX_EVENT_BYTES = 1 << 20
 MAX_PROOF_HASHES = 21
+MAX_RANGE_LEAVES = 4096
+MAX_RANGE_BYTES = 16 << 20
+MAX_RANGE_HASHES = 2 * MAX_PROOF_HASHES
 EMPTY = hashlib.sha256(b"").digest()
 
 
@@ -106,6 +109,110 @@ class HistoryProof:
                 and type(current) is HistoryCheckpoint and previous.count == self.first
                 and current.count == self.size
                 and verify_consistency(previous, current, self.siblings))
+
+
+def _range_bounds(first, length, size):
+    return (_uint(size) and _uint(first, size)
+            and type(length) is int and 1 <= length <= MAX_RANGE_LEAVES
+            and first + length <= size)
+
+
+def _outside_range(start, size, first, end):
+    # Canonical left-to-right maximal disjoint RFC-shaped subtrees. Interior
+    # nodes need no external proof, so generation never walks the range leaves.
+    if start + size <= first or start >= end:
+        yield start, size
+        return
+    if first <= start and start + size <= end:
+        return
+    k = _split(size)
+    yield from _outside_range(start, k, first, end)
+    yield from _outside_range(start + k, size - k, first, end)
+
+
+@dataclass(frozen=True)
+class HistoryRangeProof:
+    """Contiguous positional range in one existing LMH2 checkpoint.
+
+    Only maximal outside subtrees are committed. The caller provides ordered
+    canonical records and a separately trusted checkpoint; the history still
+    stores hashes only. Neither log identity nor publisher is authenticated.
+    """
+    first: int
+    length: int
+    size: int
+    siblings: tuple
+
+    def __post_init__(self):
+        if (not _range_bounds(self.first, self.length, self.size)
+                or type(self.siblings) is not tuple
+                or len(self.siblings) > MAX_RANGE_HASHES
+                or not all(_valid_hash(node) for node in self.siblings)):
+            raise ValueError("invalid range proof envelope")
+        expected = sum(1 for _ in _outside_range(0, self.size, self.first,
+                                                self.first + self.length))
+        if len(self.siblings) != expected:
+            raise ValueError("noncanonical range proof length")
+
+    def encode(self):
+        return (b"LMR2" + self.first.to_bytes(8, "big")
+                + self.length.to_bytes(8, "big") + self.size.to_bytes(8, "big")
+                + bytes([len(self.siblings)]) + b"".join(self.siblings))
+
+    @classmethod
+    def decode(cls, wire):
+        if (type(wire) is not bytes or len(wire) < 29
+                or len(wire) > 29 + 32 * MAX_RANGE_HASHES
+                or wire[:4] != b"LMR2" or len(wire) != 29 + 32 * wire[28]):
+            raise ValueError("invalid range proof wire format")
+        return cls(int.from_bytes(wire[4:12], "big"),
+                   int.from_bytes(wire[12:20], "big"),
+                   int.from_bytes(wire[20:28], "big"),
+                   tuple(wire[i:i+32] for i in range(29, len(wire), 32)))
+
+    def verify(self, records, checkpoint):
+        return verify_range(records, checkpoint, self)
+
+
+def verify_range(records, checkpoint, proof):
+    """Reconstruct the original root from a bounded ordered byte batch."""
+    if (type(checkpoint) is not HistoryCheckpoint
+            or type(proof) is not HistoryRangeProof
+            or checkpoint.count != proof.size
+            or type(records) not in (list, tuple)
+            or len(records) != proof.length):
+        return False
+    # Validate entire input budget before hashing any payload. Immutable bytes
+    # only; arbitrary iterators and implicit conversions are not accepted.
+    # Freeze only a bounded position sequence before validating, even if a
+    # caller changes its list concurrently. The byte objects are immutable.
+    events = tuple(records[:proof.length + 1])
+    if len(events) != proof.length:
+        return False
+    used = 0
+    for event in events:
+        if type(event) is not bytes or len(event) > MAX_EVENT_BYTES:
+            return False
+        used += len(event)
+        if used > MAX_RANGE_BYTES:
+            return False
+    end = proof.first + proof.length
+    cursor = [0]
+
+    def recover(start, size):
+        if start + size <= proof.first or start >= end:
+            return _take(proof.siblings, cursor)
+        if size == 1:
+            return leaf_hash(events[start - proof.first])
+        k = _split(size)
+        return branch(recover(start, k), recover(start + k, size - k))
+
+    try:
+        root = recover(0, proof.size)
+        return (cursor[0] == len(proof.siblings)
+                and hmac.compare_digest(root, checkpoint.root))
+    except (TypeError, ValueError, IndexError):
+        return False
 
 
 def _take(proof, cursor):
@@ -257,6 +364,24 @@ class _History:
             if not _uint(size, total):
                 raise ValueError("invalid inclusion count")
             return self._head(size), HistoryProof(1,index,size,self._inclusion(index,size))
+
+    def _range(self, first, length, size):
+        if not _range_bounds(first, length, size):
+            raise ValueError("invalid range position/count")
+        return HistoryRangeProof(first, length, size, tuple(
+            self._subtree(start, span)
+            for start, span in _outside_range(0, size, first, first + length)))
+
+    def range_receipt(self, first, length, count=None):
+        """Return the historical/current head and a canonical contiguous proof
+        from one read snapshot, without loading payloads or changing the tree.
+        """
+        with self._transaction():
+            total = self._count()
+            size = total if count is None else count
+            if not _uint(size, total) or not _range_bounds(first, length, size):
+                raise ValueError("invalid range count")
+            return self._head(size), self._range(first, length, size)
 
     def _consistency(self, m, size):
         if not _uint(m, size):
